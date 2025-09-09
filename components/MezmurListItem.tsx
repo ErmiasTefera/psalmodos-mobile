@@ -1,9 +1,9 @@
 import { ActivityIndicator, TouchableOpacity, View } from "react-native";
 import { Text } from "@/components/ui/text";
-import React, { useEffect } from "react";
+import React from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Play, Pause } from "lucide-react-native";
-import { Link } from "expo-router";
+import { router } from "expo-router";
 import TrackPlayer, {
   State,
   usePlaybackState,
@@ -12,17 +12,18 @@ import { formatDuration } from "~/lib/utils";
 import useMezmurStore from "@/store/mezmur.store";
 import { useCurrentTrack } from "@/hooks/useTrackPlayerEvents";
 import Feather from "@expo/vector-icons/Feather";
+import { Mezmur } from "~/models/mezmur.model";
 
 export default function MezmurListItem({
   item,
   showDownload,
 }: {
-  item: any;
+  item: Mezmur;
   showDownload?: boolean;
 }) {
   const playBackState = usePlaybackState();
   const currentTrack = useCurrentTrack();
-  const { mezmurList, togglePlayState, saveMezmurFile } = useMezmurStore();
+  const { currentCategoryMezmurs, togglePlayState, saveMezmurFile } = useMezmurStore();
   const [downloadState, setDownloadState] = React.useState({
     isDownloading: false,
     isDownloaded: false,
@@ -44,11 +45,11 @@ export default function MezmurListItem({
   };
 
   const handleTogglePlay = async () => {
-    const currentItemIndex = mezmurList.findIndex(
+    const currentItemIndex = currentCategoryMezmurs.findIndex(
       (mezmur) => mezmur.id === item.id
     );
     const currentTrack = await TrackPlayer.getActiveTrack();
-
+    
     if (item.id === currentTrack?.id) {
       if (playBackState.state === State.Playing) {
         await TrackPlayer.pause();
@@ -74,6 +75,21 @@ export default function MezmurListItem({
       });
   };
 
+  const handleNavigateToMezmurDetail = async () => {
+    const mezmurIndex = currentCategoryMezmurs.findIndex((mezmur) => mezmur.id === item.id );
+    const currentTrackIndex = await TrackPlayer.getActiveTrackIndex();
+      
+      // if the current track is not the same as the current item
+    if (mezmurIndex !== -1 && currentTrackIndex !== mezmurIndex) {
+      await TrackPlayer.skip(mezmurIndex);
+      await TrackPlayer.play();
+    }
+    // navigate to the mezmur detail
+    router.push({
+      pathname: "/mezmur-detail",
+    });
+  };
+
   return (
     <Card className="w-full mt-2">
       <CardContent className="flex flex-row gap-3 p-3 items-center w-full">
@@ -86,20 +102,15 @@ export default function MezmurListItem({
 
         <View className="flex flex-1">
           <View className="flex flex-row justify-between w-full items-center">
-            <Link
-              className="flex-1"
-              href={{
-                pathname: "/mezmur-detail",
-                params: { id: item.id, title: item.title },
-              }}
-            >
+            <TouchableOpacity
+            className="flex-1"
+              onPress={() => handleNavigateToMezmurDetail()}>
               <View className="flex gap-1">
                 <Text className="font-bold">{item.title}</Text>
-                <Text className="text-gray-500">
-                  {formatDuration(item.duration)}
-                </Text>
+                <Text className="text-gray-500">{formatDuration(item.duration)}</Text>
               </View>
-            </Link>
+            </TouchableOpacity>
+           
             {showDownload && !item.isDownloaded && (
               <TouchableOpacity onPress={() => handleDownload()}>
                 {!downloadState.isDownloaded && !downloadState.isDownloading && <Feather name="download-cloud" size={22} color="gray" />}

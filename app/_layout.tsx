@@ -18,7 +18,6 @@ import { Appearance, Platform, Text, useColorScheme, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import useCategoryStore from "@store/category.store";
 import useMezmurStore from "@/store/mezmur.store";
-import { NavigationContainer } from '@react-navigation/native';
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
@@ -70,7 +69,6 @@ export default function RootLayout() {
 
   return (
     <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
-      <NavigationContainer>
       <GestureHandlerRootView style={{ flex: 1 }}>
         <Stack>
           <Stack.Screen
@@ -93,7 +91,6 @@ export default function RootLayout() {
         <StatusBar style="auto" />
         <PortalHost />
       </GestureHandlerRootView>
-      </NavigationContainer>
     </ThemeProvider>
   );
 }

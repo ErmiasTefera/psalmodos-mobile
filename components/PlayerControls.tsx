@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import { View, TouchableOpacity, ActivityIndicator } from "react-native";
+import { useEffect, useState } from "react";
+import { View, TouchableOpacity, ActivityIndicator, Text } from "react-native";
 import {
   SkipBack,
   Play,
@@ -9,42 +9,29 @@ import {
 import TrackPlayer, {
   usePlaybackState,
   State,
+  useActiveTrack,
 } from "react-native-track-player";
-import mezmurs from "~/assets/data";
+import useMezmurStore from "~/store/mezmur.store";
 
 const PlayerControls = ({iconSize = 32, playButtonClass = 'w-16 h-16', containerClass = 'justify-between w-1/2', loaderSize="large"}) => {
-  const mezmursCount = mezmurs.length;
+
   const [trackIndex, setTrackIndex] = useState(0);
   const playBackState = usePlaybackState();
 
-  const setupPlayer = async () => {
-    try {
-      await getTrackData();
-    } catch (error) {
-      console.log(error);
-    }
+  const activeTrack = useActiveTrack();
+
+  const { currentCategoryMezmurs } = useMezmurStore();
+
+  const refreshTrackIndex = async () => {
+    const currentTrackIndex = await TrackPlayer.getActiveTrackIndex();
+    setTrackIndex(currentTrackIndex || 0);
   };
 
   useEffect(() => {
-    setupPlayer();
-  }, []);
-
-  const getTrackData = async () => {
-    TrackPlayer.getQueue().then((tracks) => {
-    });
-    let currentTrackIndex = await TrackPlayer.getActiveTrackIndex();
-    if (currentTrackIndex == null) {
-      return;
-    }
-    let trackObject = await TrackPlayer.getTrack(currentTrackIndex);
-    if (trackObject === null || trackObject === undefined) {
-      return;
-    }
-    setTrackIndex(currentTrackIndex);
-  };
+    refreshTrackIndex();
+  }, [activeTrack]);
 
   const togglePlayBack = async () => {
-    const activeTrack = await TrackPlayer.getActiveTrack();
     if (activeTrack != null) {
       if (
         playBackState.state == State.Paused ||
@@ -58,9 +45,8 @@ const PlayerControls = ({iconSize = 32, playButtonClass = 'w-16 h-16', container
   };
 
   const skipToNext = async () => {
-    if (trackIndex < mezmursCount - 1) {
+    if (trackIndex < currentCategoryMezmurs.length) {
       await TrackPlayer.skipToNext();
-      await getTrackData();
       TrackPlayer.play();
     }
   };
@@ -68,7 +54,6 @@ const PlayerControls = ({iconSize = 32, playButtonClass = 'w-16 h-16', container
   const skipToPrevious = async () => {
     if (trackIndex > 0) {
       await TrackPlayer.skipToPrevious();
-      await getTrackData();
       TrackPlayer.play();
     }
   };
@@ -78,9 +63,9 @@ const PlayerControls = ({iconSize = 32, playButtonClass = 'w-16 h-16', container
       return <ActivityIndicator size='small' color="white" />;
     }
     if (playBackState.state === State.Playing) {
-      return <Pause color={"white"} />;
+      return <Pause size={iconSize} color={"white"} />;
     }
-    return <Play color={"white"} fill={"#333"} />;
+    return <Play size={iconSize} color={"white"} fill={"#333"} />;
   };
 
   return (
@@ -97,7 +82,7 @@ const PlayerControls = ({iconSize = 32, playButtonClass = 'w-16 h-16', container
       <TouchableOpacity onPress={() => skipToNext()}>
         <SkipForward
           size={iconSize}
-          color={trackIndex === mezmursCount - 1 ? "gray" : "#333"}
+          color={trackIndex === (currentCategoryMezmurs.length - 1) ? "gray" : "#333"}
         />
       </TouchableOpacity>
     </View>

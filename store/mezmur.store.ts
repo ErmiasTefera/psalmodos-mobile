@@ -1,4 +1,3 @@
-import TrackPlayer, { PlaybackState, State } from "react-native-track-player";
 import { create } from "zustand";
 import { Mezmur } from "@/models/mezmur.model";
 import { getFullFilePath, getMezmursByCategory } from "@/services/http-service";
@@ -10,6 +9,7 @@ import {
   saveMezmurFile,
 } from "@/services/storage.service";
 import * as FileSystem from "expo-file-system";
+import TrackPlayer from "react-native-track-player";
 
 type MezmurStore = {
   isLoadingMezmurs: boolean;
@@ -19,36 +19,35 @@ type MezmurStore = {
   currentCategoryMezmurs: Mezmur[];
   fetchMezmurs: (categoryId: string) => void;
   setCurrentMezmur: (mezmur: Mezmur) => void;
-  togglePlayState: (item: any) => void;
+  updateMezmurState: (item: any) => void;
   handlePlaybackStateChange: (
-    playbackState: PlaybackState | any,
+    playbackState: any,
     index: number | undefined
   ) => void;
   filterMezmursByCategory: (categoryId: string) => void;
   saveMezmur: (key: string, value: any) => void;
   getMezmur: (key: string) => any;
-  fetchLocalMezmurs: () => void;
   fetchDownloadedMezmurs: () => void;
   removeMezmur: (key: string) => void;
   saveMezmurFile: (key: string, value: any) => Promise<any>;
   savedMezmurs: Mezmur[];
   downloadedMezmurs: Mezmur[];
+  togglePlayState: (mezmur: Mezmur | null) => void;
 };
 
-const useMezmurStore = create<MezmurStore>()((set) => ({
+const useMezmurStore = create<MezmurStore>()((set, get) => ({
   isLoadingMezmurs: true,
   mezmurList: [],
   error: null,
   currentMezmur: null,
   currentCategoryMezmurs: [],
   fetchMezmurs: async (categoryId: string) => {
-    const localMezmurs = getAllLocalMezmurs();
+    const localMezmurs = await getAllLocalMezmurs();
     let mezmurs = [];
     const { data, error } = await getMezmursByCategory(categoryId);
     if (error) {
       // show error message
       set({ error });
-      console.log(error); 
       // if there is an error fetching mezmurs, use the local mezmurs
       mezmurs = localMezmurs;
     } else {
@@ -61,9 +60,8 @@ const useMezmurStore = create<MezmurStore>()((set) => ({
       mezmurs = data;
     }
 
-    mezmurs.forEach((mezmur) => {
-      saveMezmur(mezmur.id, mezmur);
-    });
+    // Update to handle async saveMezmur
+    await Promise.all(mezmurs.map((mezmur) => saveMezmur(mezmur.id, mezmur)));
 
     set({
       mezmurList: mezmurs,
@@ -71,12 +69,20 @@ const useMezmurStore = create<MezmurStore>()((set) => ({
       currentCategoryMezmurs: mezmurs,
     });
 
-    setTracksQueue(mezmurs);
+    // add mezmurs to track player
+    const tracks = mezmurs.map((mezmur: Mezmur) => {
+      return {
+        ...mezmur,
+        url: getFullFilePath(mezmur),
+      };
+    });
+    await TrackPlayer.reset();
+    await TrackPlayer.add(tracks);
   },
   setCurrentMezmur: (mezmur: Mezmur) => {
     set({ currentMezmur: mezmur });
   },
-  togglePlayState: (item: any) => {
+  updateMezmurState: (item: any) => {
     set((state) => {
       return {
         currentCategoryMezmurs: state.currentCategoryMezmurs.map((mezmur) => {
@@ -94,18 +100,18 @@ const useMezmurStore = create<MezmurStore>()((set) => ({
     });
   },
   handlePlaybackStateChange: (
-    playbackState: PlaybackState | any,
+    playbackState: any,
     index: number = -1
   ) => {
     set((state) => {
       return {
         mezmurList: state.mezmurList.map((mezmur, i) => {
           mezmur.isPlaying =
-            i === index && playbackState.state === State.Playing;
+            i === index && playbackState.isPlaying;
           mezmur.isLoading =
             i === index &&
-            (playbackState.state === State.Buffering ||
-              playbackState.state === State.Loading);
+            (playbackState.isBuffering ||
+              playbackState.isLoading);
           return mezmur;
         }),
       };
@@ -123,36 +129,43 @@ const useMezmurStore = create<MezmurStore>()((set) => ({
       };
     });
   },
-  saveMezmur: (key: string, value: any) => {
-    saveMezmur(key, value);
-    const mezmurs = getAllLocalMezmurs();
+  saveMezmur: async (key: string, value: any) => {
+    await saveMezmur(key, value);
+    const mezmurs = await getAllLocalMezmurs();
     set({ savedMezmurs: mezmurs });
   },
-  getMezmur: (key: string) => {
-    return getMezmur(key);
+  getMezmur: async (key: string) => {
+    return await getMezmur(key);
   },
-  removeMezmur: (key: string) => removeMezmur(key),
-  fetchLocalMezmurs: () => {
-    const mezmurs = getAllLocalMezmurs();
-    set({ savedMezmurs: mezmurs });
+  removeMezmur: async (key: string) => {
+    await removeMezmur(key);
+    const mezmurs = await getAllLocalMezmurs();
+    set({ mezmurList: mezmurs });
   },
-  fetchDownloadedMezmurs: () => {
-    const mezmurs = getAllLocalMezmurs();
+  fetchDownloadedMezmurs: async () => {
+    const mezmurs = await getAllLocalMezmurs();
     set({ downloadedMezmurs: prepareDownloadedMezmurs(mezmurs) });
   },
   saveMezmurFile: async (key: string, value: any): Promise<any> => {
-    const result = saveMezmurFile(key, value);
-    result.then(() => {
-      const mezmurs = getAllLocalMezmurs();
+    const result = await saveMezmurFile(key, value);
+    if (result) {
+      const mezmurs = await getAllLocalMezmurs();
       set({
         savedMezmurs: mezmurs,
         downloadedMezmurs: prepareDownloadedMezmurs(mezmurs),
       });
-    });
+    }
     return result;
   },
   savedMezmurs: [],
   downloadedMezmurs: [],
+  togglePlayState: (mezmur: Mezmur | null) => {
+    set((state) => {
+      return {
+        currentMezmur: mezmur,
+      };
+    });
+  },
 }));
 
 const prepareDownloadedMezmurs = (mezmurs: Mezmur[]) => {
@@ -164,31 +177,5 @@ const prepareDownloadedMezmurs = (mezmurs: Mezmur[]) => {
     });
 };
 
-const setTracksQueue = async (mezmurs: Mezmur[]) => {
-  try {
-    const tracks = await TrackPlayer.getQueue();
-
-    mezmurs.forEach((mezmur, index) => {
-      const trackInfo = {
-        id: mezmur.id,
-        url: getFullFilePath(mezmur),
-        title: mezmur.title,
-        artist: mezmur.artist,
-      };
-      
-      /**
-       if the track is already in the queue skip adding it
-      */
-     const existingTrack = tracks.find((track) => track.id === mezmur.id);
-      if (existingTrack) {
-        return;
-      }
-      // add the track to the queue
-      TrackPlayer.add(trackInfo);
-    });
-  } catch (error) {
-    console.log(error);
-  }
-};
 
 export default useMezmurStore;

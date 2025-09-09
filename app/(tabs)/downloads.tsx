@@ -5,6 +5,7 @@ import TrackPlayer, { usePlaybackState } from "react-native-track-player";
 import { useLocalSearchParams, useNavigation } from "expo-router";
 import { useNavigationSearch } from "@/hooks/useNavigationSearch";
 import useMezmurStore from "@/store/mezmur.store";
+import FloatingTrackControl from "~/components/floating-track-control";
 
 export default function DownloadsScreen() {
   const { title, id } = useLocalSearchParams();
@@ -40,7 +41,7 @@ export default function DownloadsScreen() {
   }, [playBackState]);
 
   return (
-    <View className="flex-1 p-2">
+    <View className="flex-1 p-2 pb-0">
       <FlatList
         contentInsetAdjustmentBehavior="automatic"
         data={downloadedMezmurs}
@@ -53,15 +54,7 @@ export default function DownloadsScreen() {
         )}
         renderItem={({ item }) => <MezmurListItem item={item} key={item.id} />}
       />
-
-      <View
-        style={{
-          position: "absolute",
-          left: 8,
-          right: 8,
-          bottom: 78,
-        }}
-      ></View>
+      <FloatingTrackControl />
     </View>
   );
 }
