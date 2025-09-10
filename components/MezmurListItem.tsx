@@ -6,11 +6,11 @@ import { Play, Pause } from "lucide-react-native";
 import { router } from "expo-router";
 import TrackPlayer, {
   State,
+  useActiveTrack,
   usePlaybackState,
 } from "react-native-track-player";
 import { formatDuration } from "~/lib/utils";
 import useMezmurStore from "@/store/mezmur.store";
-import { useCurrentTrack } from "@/hooks/useTrackPlayerEvents";
 import Feather from "@expo/vector-icons/Feather";
 import { Mezmur } from "~/models/mezmur.model";
 
@@ -22,7 +22,7 @@ export default function MezmurListItem({
   showDownload?: boolean;
 }) {
   const playBackState = usePlaybackState();
-  const currentTrack = useCurrentTrack();
+  const currentTrack = useActiveTrack();
   const { currentCategoryMezmurs, togglePlayState, saveMezmurFile } = useMezmurStore();
   const [downloadState, setDownloadState] = React.useState({
     isDownloading: false,
